@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import OpenAI from 'openai';
 import path from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -12,6 +13,28 @@ const port = Number(process.env.PORT || 3000);
 const model = process.env.OPENAI_MODEL || 'gpt-6.3-astra';
 
 app.use(helmet({ contentSecurityPolicy: false }));
+// Require a shared password before exposing the app or API. Set APP_PASSWORD in Render.
+const appPassword = process.env.APP_PASSWORD;
+if (!appPassword || appPassword.length < 16) {
+  console.error('APP_PASSWORD must be set to a strong password of at least 16 characters.');
+  process.exit(1);
+}
+app.use((req, res, next) => {
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Basic\s+(.+)$/i);
+  let supplied = '';
+  try {
+    if (match) supplied = Buffer.from(match[1], 'base64').toString('utf8').split(':').slice(1).join(':');
+  } catch {}
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(appPassword);
+  const valid = a.length === b.length && timingSafeEqual(a, b);
+  if (!valid) {
+    res.set('WWW-Authenticate', 'Basic realm=\"TEJA AI\", charset=\"UTF-8\"');
+    return res.status(401).send('Authentication required.');
+  }
+  next();
+});
 app.use(express.json({ limit: '1mb' }));
 app.use('/api/', rateLimit({ windowMs: 60_000, limit: 25, standardHeaders: 'draft-7', legacyHeaders: false }));
 app.use(express.static(path.join(__dirname, 'public')));
