@@ -1,0 +1,10 @@
+{
+  "name": "TEJA AI Personal Assistant",
+  "short_name": "TEJA AI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "Your bilingual personal AI command centre.",
+  "icons": []
+}
